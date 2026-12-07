@@ -1,0 +1,26 @@
+{
+  "name": "@pm/config",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./tsconfig.base.json": "./tsconfig.base.json",
+    "./tsconfig.nestjs.json": "./tsconfig.nestjs.json",
+    "./tsconfig.nextjs.json": "./tsconfig.nextjs.json",
+    "./eslint.base.mjs": "./eslint.base.mjs"
+  },
+  "scripts": {
+    "build": "node -e \"process.exit(0)\"",
+    "typecheck": "node -e \"process.exit(0)\"",
+    "lint": "eslint eslint.base.mjs eslint.config.mjs",
+    "test": "node -e \"process.exit(0)\""
+  },
+  "dependencies": {
+    "@eslint/js": "^9.21.0",
+    "typescript-eslint": "^8.26.0"
+  },
+  "devDependencies": {
+    "eslint": "^9.21.0",
+    "typescript": "^5.7.3"
+  }
+}

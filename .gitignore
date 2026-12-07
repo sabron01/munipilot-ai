@@ -1,0 +1,25 @@
+# Dépendances
+node_modules/
+/apps/*/dist/
+/apps/*/.next/
+*.tsbuildinfo
+
+# Sorties Playwright
+/test-results/
+/playwright-report/
+/blob-report/
+/playwright/.cache/
+.playwright-mcp/
+
+# État d'authentification des tests (jamais versionné)
+/e2e/.auth/
+
+# Environnement et secrets
+.env
+.env.*
+!.env.example
+
+# Divers
+*.log
+.DS_Store
+Thumbs.db

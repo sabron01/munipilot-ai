@@ -1,0 +1,43 @@
+# [Nom du projet] — Spécification
+
+## 1. Contexte et objectif
+- Problème à résoudre :
+- Utilisateurs cibles :
+- Résultat attendu (1 phrase) :
+
+## 2. Périmètre
+**Inclus (MVP) :**
+-
+
+**Exclu (pour l'instant) :**
+-
+
+## 3. Contraintes techniques (lues par l'IA à chaque session)
+- Stack : Laravel (version ?), JavaScript (framework ? ex. Vue/React/Alpine), base de données ?
+- Conventions : PSR-12, Laravel Pint, ESLint/Prettier
+- Structure : logique métier dans des Services/Actions, validation dans des Form Requests
+- Interdit : modifier les migrations déjà appliquées, ajouter une dépendance sans me le demander, toucher à `.env`
+- Commandes utiles : `php artisan test`, `npm run build`, `./vendor/bin/pint`
+
+## 4. Besoins fonctionnels
+| ID | User story | Priorité | Critères d'acceptation |
+|----|-----------|----------|------------------------|
+| FR-01 | En tant que [acteur], je veux [action] afin de [but] | Must | - critère 1<br>- critère 2 |
+| FR-02 | | Should | |
+
+## 5. Besoins non fonctionnels (chiffrés)
+| ID | Catégorie | Exigence mesurable |
+|----|-----------|--------------------|
+| NFR-01 | Performance | 95 % des pages < 500 ms |
+| NFR-02 | Sécurité | Authentification, protection CSRF, validation de toutes les entrées |
+| NFR-03 | Maintenabilité | Tests automatisés sur chaque FR Must ; couverture ≥ 70 % sur la logique métier |
+| NFR-04 | Fiabilité | Erreurs journalisées, aucun échec silencieux |
+
+## 6. Hypothèses et questions ouvertes
+-
+
+## 7. Règles de travail avec l'IA
+- Un besoin (FR/NFR) à la fois, dans l'ordre de priorité
+- Écrire d'abord les tests à partir des critères d'acceptation, puis le code
+- Proposer un plan court avant de modifier plus de 3 fichiers
+- Après chaque besoin terminé : tests verts, puis commit avec l'ID (`feat: FR-01 import facture`)

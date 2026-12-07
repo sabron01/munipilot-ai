@@ -1,0 +1,28 @@
+{
+  "name": "@pm/web",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "build": "next build",
+    "dev": "next dev",
+    "start": "next start",
+    "typecheck": "next typegen && tsc --noEmit",
+    "lint": "eslint src",
+    "test": "node -e \"process.exit(0)\""
+  },
+  "dependencies": {
+    "@pm/contracts": "workspace:*",
+    "@pm/i18n": "workspace:*",
+    "next": "^15.2.4",
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0"
+  },
+  "devDependencies": {
+    "@pm/config": "workspace:*",
+    "@types/node": "^22.13.10",
+    "@types/react": "^19.0.10",
+    "@types/react-dom": "^19.0.4",
+    "eslint": "^9.21.0",
+    "typescript": "^5.7.3"
+  }
+}

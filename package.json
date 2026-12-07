@@ -1,0 +1,37 @@
+{
+  "name": "project-manager-ai",
+  "private": true,
+  "packageManager": "pnpm@10.5.2",
+  "scripts": {
+    "build": "pnpm -r build",
+    "typecheck": "pnpm -r typecheck",
+    "lint": "pnpm -r lint",
+    "format": "prettier --write \"apps/*/src/**/*.{ts,tsx,js,mjs,json}\" \"apps/*/prisma/seed/**/*.ts\" \"packages/*/src/**/*.{ts,tsx,js,mjs,json}\" package.json",
+    "format:check": "prettier --check \"apps/*/src/**/*.{ts,tsx,js,mjs,json}\" \"apps/*/prisma/seed/**/*.ts\" \"packages/*/src/**/*.{ts,tsx,js,mjs,json}\" package.json",
+    "test": "pnpm -r test",
+    "test:e2e": "playwright test",
+    "test:e2e:ar": "playwright test --project=chromium-ar",
+    "test:e2e:ui": "playwright test --ui",
+    "test:e2e:report": "playwright show-report",
+    "test:e2e:codegen": "playwright codegen",
+    "test:e2e:install": "playwright install chromium"
+  },
+  "devDependencies": {
+    "@eslint/js": "^9.21.0",
+    "@playwright/test": "^1.65.2",
+    "eslint": "^9.21.0",
+    "prettier": "^3.5.3",
+    "typescript": "^5.7.3",
+    "typescript-eslint": "^8.26.0",
+    "vitest": "^3.0.8"
+  },
+  "pnpm": {
+    "onlyBuiltDependencies": [
+      "@prisma/client",
+      "@prisma/engines",
+      "argon2",
+      "esbuild",
+      "prisma"
+    ]
+  }
+}

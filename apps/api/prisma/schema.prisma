@@ -1,0 +1,451 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model AppUser {
+  id            BigInt   @id @default(autoincrement())
+  username      String   @unique
+  display_name  String
+  password_hash String
+  role          String
+  is_active     Boolean  @default(true)
+  created_at    DateTime @default(now()) @db.Timestamptz
+  updated_at    DateTime @default(now()) @updatedAt @db.Timestamptz
+
+  sessions                    AppSession[]
+  settings_created            AppSetting[]               @relation("SettingCreatedBy")
+  settings_updated            AppSetting[]               @relation("SettingUpdatedBy")
+  settings_history            AppSettingsHistory[]
+  responsibilities            ProjectResponsibility[]    @relation("ResponsibilityUser")
+  assigned_responsibilities   ProjectResponsibility[]    @relation("ResponsibilityAssignedBy")
+  followup_documents_uploaded ProjectFollowupDocument[]
+  payment_documents_uploaded  ProjectPaymentDocument[]
+  documents_uploaded          ProjectDocument[]
+  geometries_created          ProjectGeometry[]          @relation("GeometryCreatedBy")
+  geometries_updated          ProjectGeometry[]          @relation("GeometryUpdatedBy")
+  project_history             ProjectHistory[]
+  residual_sources_created    ProjectResidualSource[]
+  reallocation_batches        ReallocationBatch[]
+  batch_documents_uploaded    ReallocationBatchDocument[]
+  audit_logs                  AuditLog[]
+  legacy_mappings_created     ProjectBudgetLegacyMapping[] @relation("LegacyMappingCreatedBy")
+  legacy_mappings_updated     ProjectBudgetLegacyMapping[] @relation("LegacyMappingUpdatedBy")
+
+  @@map("app_users")
+}
+
+model AppSession {
+  id         BigInt    @id @default(autoincrement())
+  user_id    BigInt
+  token_hash String    @unique
+  created_at DateTime  @default(now()) @db.Timestamptz
+  expires_at DateTime  @db.Timestamptz
+  revoked_at DateTime? @db.Timestamptz
+  ip_address String?
+
+  user AppUser @relation(fields: [user_id], references: [id], onDelete: Cascade, map: "fk_app_sessions_app_users")
+
+  @@index([user_id], map: "idx_app_sessions_user_id")
+  @@index([expires_at], map: "idx_app_sessions_expires_at")
+  @@map("app_sessions")
+}
+
+model AppSetting {
+  id         BigInt   @id @default(autoincrement())
+  group_key  String
+  code       String
+  label_fr   String   @db.VarChar(160)
+  label_ar   String?
+  parent_id  BigInt?
+  metadata   Json     @default("{}")
+  sort_order Int      @default(0)
+  is_active  Boolean  @default(true)
+  is_system  Boolean  @default(false)
+  created_by BigInt?
+  updated_by BigInt?
+  created_at DateTime @default(now()) @db.Timestamptz
+  updated_at DateTime @default(now()) @updatedAt @db.Timestamptz
+
+  parent   AppSetting?          @relation("AppSettingParent", fields: [parent_id], references: [id], map: "fk_app_settings_parent")
+  children AppSetting[]         @relation("AppSettingParent")
+  creator  AppUser?             @relation("SettingCreatedBy", fields: [created_by], references: [id], map: "fk_app_settings_created_by")
+  updater  AppUser?             @relation("SettingUpdatedBy", fields: [updated_by], references: [id], map: "fk_app_settings_updated_by")
+  history  AppSettingsHistory[]
+
+  @@unique([group_key, code], map: "uq_app_settings_group_code")
+  @@map("app_settings")
+}
+
+model AppSettingsHistory {
+  id          BigInt   @id @default(autoincrement())
+  setting_id  BigInt
+  group_key   String
+  code        String
+  action      String
+  before_data Json?
+  after_data  Json?
+  user_id     BigInt?
+  created_at  DateTime @default(now()) @db.Timestamptz
+
+  setting AppSetting @relation(fields: [setting_id], references: [id], map: "fk_app_settings_history_app_settings")
+  user    AppUser?   @relation(fields: [user_id], references: [id], map: "fk_app_settings_history_app_users")
+
+  @@index([created_at(sort: Desc)], map: "idx_app_settings_history_created_at")
+  @@map("app_settings_history")
+}
+
+model AppSettingsLegacy {
+  key            String  @id
+  value          String?
+  legacy_payload Json?
+
+  @@map("app_settings_legacy")
+}
+
+model Project {
+  id                       BigInt    @id @default(autoincrement())
+  project_code             String    @unique(map: "uq_projects_project_code")
+  title                    String
+  category                 String
+  subcategory              String?
+  investment_family        String
+  investment_category      String?
+  initial_programming_year Int
+  current_programming_year Int
+  programming_date         DateTime? @db.Date
+  initial_cost             Decimal   @default(0) @db.Decimal(18, 3)
+  updated_cost             Decimal   @default(0) @db.Decimal(18, 3)
+  self_funding             Decimal   @default(0) @db.Decimal(18, 3)
+  loan                     Decimal   @default(0) @db.Decimal(18, 3)
+  exceptional_aid          Decimal   @default(0) @db.Decimal(18, 3)
+  unassigned_aid           Decimal   @default(0) @db.Decimal(18, 3)
+  assigned_aid             Decimal   @default(0) @db.Decimal(18, 3)
+  other_funding            Decimal   @default(0) @db.Decimal(18, 3)
+  realized_resources       Decimal   @default(0) @db.Decimal(18, 3)
+  other_funding_origin     String?
+  other_funding_provider   String?   @db.VarChar(200)
+  awarded_amount           Decimal?  @db.Decimal(15, 3)
+  adjudication_residual_used Decimal @default(0) @db.Decimal(15, 3)
+  physical_progress        Decimal   @default(0) @db.Decimal(7, 3)
+  operational_status       String    @default("not_started")
+  current_stage            String?
+  start_date               DateTime? @db.Date
+  duration_months          Int?
+  blocked_date             DateTime? @db.Date
+  blockage_reason          String?
+  corrective_action        String?
+  planned_resumption_date  DateTime? @db.Date
+  provisional_reception_date DateTime? @db.Date
+  warranty_months          Int?
+  definitive_reception_date DateTime? @db.Date
+  final_payment_date       DateTime? @db.Date
+  closure_date             DateTime? @db.Date
+  procedure_type           String?
+  last_update_date         DateTime? @db.Date
+  observations             String?
+  legacy_id                String?
+  legacy_version           String?
+  legacy_payload           Json?
+  legacy_consumed_credits  Decimal?  @db.Decimal(18, 3)
+  imported_at              DateTime? @db.Timestamptz
+  created_at               DateTime  @default(now()) @db.Timestamptz
+  updated_at               DateTime  @default(now()) @updatedAt @db.Timestamptz
+
+  responsibilities        ProjectResponsibility[]
+  followups               ProjectFollowup[]
+  payments                ProjectPayment[]
+  documents               ProjectDocument[]
+  geometries              ProjectGeometry[]
+  history                 ProjectHistory[]
+  residual_sources        ProjectResidualSource[]
+  reallocation_allocations ReallocationAllocation[]
+
+  @@index([initial_programming_year], map: "idx_projects_initial_programming_year")
+  @@index([operational_status], map: "idx_projects_operational_status")
+  @@index([category, subcategory], map: "idx_projects_category_subcategory")
+  @@index([investment_family, investment_category], map: "idx_projects_investment_family_category")
+  @@map("projects")
+}
+
+model ProjectResponsibility {
+  id                  BigInt    @id @default(autoincrement())
+  project_id          BigInt
+  user_id             BigInt
+  responsibility_role String
+  assigned_by         BigInt?
+  assigned_at         DateTime  @default(now()) @db.Timestamptz
+  active              Boolean   @default(true)
+  ended_at            DateTime? @db.Timestamptz
+
+  project  Project  @relation(fields: [project_id], references: [id], onDelete: Cascade, map: "fk_project_responsibilities_projects")
+  user     AppUser  @relation("ResponsibilityUser", fields: [user_id], references: [id], map: "fk_project_responsibilities_app_users")
+  assigner AppUser? @relation("ResponsibilityAssignedBy", fields: [assigned_by], references: [id], map: "fk_project_responsibilities_assigned_by")
+
+  @@index([project_id, responsibility_role], map: "idx_project_responsibilities_project_role")
+  @@map("project_responsibilities")
+}
+
+model ProjectFollowup {
+  id                      BigInt    @id @default(autoincrement())
+  project_id              BigInt
+  followup_date           DateTime  @db.Date
+  physical_progress       Decimal?  @db.Decimal(7, 3)
+  consumed_credits        Decimal?  @db.Decimal(18, 3)
+  current_stage           String?
+  operational_status      String?
+  blocked_date            DateTime? @db.Date
+  blockage_reason         String?
+  corrective_action       String?
+  planned_resumption_date DateTime? @db.Date
+  observations            String?
+  created_at              DateTime  @default(now()) @db.Timestamptz
+  imported_at             DateTime? @db.Timestamptz
+
+  project   Project                   @relation(fields: [project_id], references: [id], onDelete: Cascade, map: "fk_project_followups_projects")
+  documents ProjectFollowupDocument[]
+
+  @@index([project_id, followup_date(sort: Desc)], map: "idx_project_followups_project_date")
+  @@map("project_followups")
+}
+
+model ProjectFollowupDocument {
+  id                BigInt   @id @default(autoincrement())
+  followup_id       BigInt
+  original_filename String
+  stored_filename   String
+  mime_type         String
+  file_size         BigInt
+  uploaded_by       BigInt?
+  created_at        DateTime @default(now()) @db.Timestamptz
+
+  followup ProjectFollowup @relation(fields: [followup_id], references: [id], onDelete: Cascade, map: "fk_project_followup_documents_project_followups")
+  uploader AppUser?        @relation(fields: [uploaded_by], references: [id], map: "fk_project_followup_documents_app_users")
+
+  @@map("project_followup_documents")
+}
+
+model ProjectPayment {
+  id                BigInt    @id @default(autoincrement())
+  project_id        BigInt
+  payment_date      DateTime  @db.Date
+  amount            Decimal   @db.Decimal(18, 3)
+  payment_reference String?   @db.VarChar(160)
+  document_type     String?
+  observation       String?
+  created_at        DateTime  @default(now()) @db.Timestamptz
+  imported_at       DateTime? @db.Timestamptz
+
+  project   Project                  @relation(fields: [project_id], references: [id], onDelete: Cascade, map: "fk_project_payments_projects")
+  documents ProjectPaymentDocument[]
+
+  @@index([project_id, payment_date], map: "idx_project_payments_project_date")
+  @@map("project_payments")
+}
+
+model ProjectPaymentDocument {
+  id                BigInt   @id @default(autoincrement())
+  payment_id        BigInt
+  original_filename String
+  stored_filename   String
+  mime_type         String
+  file_size         BigInt
+  uploaded_by       BigInt?
+  created_at        DateTime @default(now()) @db.Timestamptz
+
+  payment  ProjectPayment @relation(fields: [payment_id], references: [id], onDelete: Cascade, map: "fk_project_payment_documents_project_payments")
+  uploader AppUser?       @relation(fields: [uploaded_by], references: [id], map: "fk_project_payment_documents_app_users")
+
+  @@map("project_payment_documents")
+}
+
+model ProjectDocument {
+  id                BigInt    @id @default(autoincrement())
+  project_id        BigInt
+  section           String
+  document_type     String
+  title             String    @db.VarChar(300)
+  reference_number  String?   @db.VarChar(160)
+  document_date     DateTime? @db.Date
+  original_filename String
+  stored_filename   String
+  mime_type         String
+  file_size         BigInt
+  uploaded_by       BigInt?
+  created_at        DateTime  @default(now()) @db.Timestamptz
+
+  project  Project  @relation(fields: [project_id], references: [id], onDelete: Cascade, map: "fk_project_documents_projects")
+  uploader AppUser? @relation(fields: [uploaded_by], references: [id], map: "fk_project_documents_app_users")
+
+  @@unique([project_id, section, document_type], map: "uq_project_documents_project_section_type")
+  @@map("project_documents")
+}
+
+model ProjectGeometry {
+  id            BigInt   @id @default(autoincrement())
+  project_id    BigInt
+  geometry_type String
+  geometry      Json
+  label         String   @db.VarChar(200)
+  description   String?
+  properties    Json     @default("{}")
+  created_by    BigInt?
+  updated_by    BigInt?
+  created_at    DateTime @default(now()) @db.Timestamptz
+  updated_at    DateTime @default(now()) @updatedAt @db.Timestamptz
+
+  project Project  @relation(fields: [project_id], references: [id], onDelete: Cascade, map: "fk_project_geometries_projects")
+  creator AppUser? @relation("GeometryCreatedBy", fields: [created_by], references: [id], map: "fk_project_geometries_created_by")
+  updater AppUser? @relation("GeometryUpdatedBy", fields: [updated_by], references: [id], map: "fk_project_geometries_updated_by")
+
+  @@map("project_geometries")
+}
+
+model ProjectHistory {
+  id          BigInt   @id @default(autoincrement())
+  project_id  BigInt
+  user_id     BigInt?
+  event_type  String
+  summary     String
+  before_data Json?
+  after_data  Json?
+  created_at  DateTime @default(now()) @db.Timestamptz
+
+  project Project  @relation(fields: [project_id], references: [id], onDelete: Cascade, map: "fk_project_history_projects")
+  user    AppUser? @relation(fields: [user_id], references: [id], map: "fk_project_history_app_users")
+
+  @@index([project_id, created_at(sort: Desc)], map: "idx_project_history_project_created")
+  @@map("project_history")
+}
+
+model ProjectResidualSource {
+  id               BigInt    @id @default(autoincrement())
+  project_id       BigInt
+  source_type      String
+  source_amount    Decimal   @db.Decimal(15, 3)
+  available_amount Decimal   @db.Decimal(15, 3)
+  status           String
+  decision         String?
+  pv_reference     String?
+  pv_date          DateTime? @db.Date
+  release_reason   String?
+  released_at      DateTime? @db.Timestamptz
+  created_by       BigInt?
+  created_at       DateTime  @default(now()) @db.Timestamptz
+  updated_at       DateTime  @default(now()) @updatedAt @db.Timestamptz
+
+  project     Project                  @relation(fields: [project_id], references: [id], onDelete: Restrict, map: "fk_project_residual_sources_projects")
+  creator     AppUser?                 @relation(fields: [created_by], references: [id], map: "fk_project_residual_sources_app_users")
+  allocations ReallocationAllocation[]
+
+  @@unique([project_id, source_type], map: "uq_project_residual_sources_project_type")
+  @@index([status], map: "idx_project_residual_sources_status")
+  @@index([project_id], map: "idx_project_residual_sources_project_id")
+  @@map("project_residual_sources")
+}
+
+model ReallocationBatch {
+  id           BigInt   @id @default(autoincrement())
+  reference    String   @unique(map: "uq_reallocation_batches_reference") @db.VarChar(40)
+  pv_reference String   @db.VarChar(160)
+  pv_date      DateTime @db.Date
+  notes        String?
+  status       String   @default("validated")
+  total_amount Decimal  @db.Decimal(15, 3)
+  created_by   BigInt?
+  created_at   DateTime @default(now()) @db.Timestamptz
+
+  creator     AppUser?                    @relation(fields: [created_by], references: [id], map: "fk_reallocation_batches_app_users")
+  allocations ReallocationAllocation[]
+  documents   ReallocationBatchDocument[]
+
+  @@map("reallocation_batches")
+}
+
+model ReallocationAllocation {
+  id                       BigInt    @id @default(autoincrement())
+  batch_id                 BigInt
+  source_id                BigInt
+  beneficiary_project_id   BigInt
+  amount                   Decimal   @db.Decimal(15, 3)
+  funder_name              String?   @db.VarChar(200)
+  funder_consent_reference String?   @db.VarChar(160)
+  funder_consent_date      DateTime? @db.Date
+  created_at               DateTime  @default(now()) @db.Timestamptz
+
+  batch              ReallocationBatch     @relation(fields: [batch_id], references: [id], onDelete: Cascade, map: "fk_reallocation_allocations_reallocation_batches")
+  source             ProjectResidualSource @relation(fields: [source_id], references: [id], onDelete: Restrict, map: "fk_reallocation_allocations_project_residual_sources")
+  beneficiaryProject Project               @relation(fields: [beneficiary_project_id], references: [id], onDelete: Restrict, map: "fk_reallocation_allocations_projects")
+
+  @@index([source_id], map: "idx_reallocation_allocations_source_id")
+  @@index([batch_id], map: "idx_reallocation_allocations_batch_id")
+  @@index([beneficiary_project_id], map: "idx_reallocation_allocations_beneficiary_id")
+  @@map("reallocation_allocations")
+}
+
+model ReallocationBatchDocument {
+  id                BigInt   @id @default(autoincrement())
+  batch_id          BigInt
+  original_filename String   @db.VarChar(255)
+  stored_filename   String   @db.VarChar(255)
+  mime_type         String   @db.VarChar(120)
+  file_size         BigInt
+  uploaded_by       BigInt?
+  created_at        DateTime @default(now()) @db.Timestamptz
+
+  batch    ReallocationBatch @relation(fields: [batch_id], references: [id], onDelete: Cascade, map: "fk_reallocation_batch_documents_reallocation_batches")
+  uploader AppUser?          @relation(fields: [uploaded_by], references: [id], map: "fk_reallocation_batch_documents_app_users")
+
+  @@map("reallocation_batch_documents")
+}
+
+model AuditLog {
+  id          BigInt   @id @default(autoincrement())
+  user_id     BigInt?
+  action      String
+  entity_type String
+  entity_id   String?
+  details     Json     @default("{}")
+  created_at  DateTime @default(now()) @db.Timestamptz
+
+  user AppUser? @relation(fields: [user_id], references: [id], map: "fk_audit_logs_app_users")
+
+  @@index([created_at(sort: Desc)], map: "idx_audit_logs_created_at")
+  @@map("audit_logs")
+}
+
+model MigrationRun {
+  id              BigInt    @id @default(autoincrement())
+  source_name     String
+  source_checksum String?
+  started_at      DateTime  @default(now()) @db.Timestamptz
+  finished_at     DateTime? @db.Timestamptz
+  rows_read       Int       @default(0)
+  rows_imported   Int       @default(0)
+  status          String
+  details         Json      @default("{}")
+
+  @@map("migration_runs")
+}
+
+model ProjectBudgetLegacyMapping {
+  id                      BigInt   @id @default(autoincrement())
+  legacy_category         String
+  legacy_subcategory      String?
+  target_category_code    String?
+  target_subcategory_code String?
+  is_unmapped             Boolean  @default(false)
+  created_by              BigInt?
+  updated_by              BigInt?
+  created_at              DateTime @default(now()) @db.Timestamptz
+  updated_at              DateTime @default(now()) @updatedAt @db.Timestamptz
+
+  creator AppUser? @relation("LegacyMappingCreatedBy", fields: [created_by], references: [id], map: "fk_project_budget_legacy_mapping_created_by")
+  updater AppUser? @relation("LegacyMappingUpdatedBy", fields: [updated_by], references: [id], map: "fk_project_budget_legacy_mapping_updated_by")
+
+  @@map("project_budget_legacy_mapping")
+}
